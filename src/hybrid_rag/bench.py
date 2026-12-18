@@ -211,8 +211,13 @@ def _pg_rows(
             pgv = cur.fetchone()[0]
             cur.execute("SELECT pg_size_pretty(pg_total_relation_size('bench_documents'))")
             size = cur.fetchone()[0]
-        pg = make(vector=store.vector_index(ef_search), lexical=store.lexical_index())
-        rows.append(evaluate("Postgres full-text (ts_rank_cd)", pg, data, mode="lexical"))
+        hnsw = store.vector_index(ef_search)
+        pg = make(vector=hnsw, lexical=store.bm25_index())
+        pg_fts = make(vector=hnsw, lexical=store.lexical_index())
+        rows.append(evaluate("Postgres BM25 (SQL)", pg, data, mode="lexical", depth=depth))
+        rows.append(
+            evaluate("Postgres full-text ts_rank_cd (not BM25)", pg_fts, data, mode="lexical")
+        )
         rows.append(
             evaluate(
                 f"pgvector HNSW (ef_search={ef_search})",
@@ -221,21 +226,30 @@ def _pg_rows(
                 mode="vector",
                 depth=depth,
                 exact_top10=exact_top10,
-            )  # fmt: skip
+            )
         )
         rows.append(
-            evaluate("hybrid in Postgres: FTS + HNSW, RRF", pg, data, mode="hybrid", depth=depth)
+            evaluate("hybrid in Postgres: BM25 + HNSW, RRF", pg, data, mode="hybrid", depth=depth)
+        )
+        rows.append(
+            evaluate(
+                "hybrid in Postgres: ts_rank_cd + HNSW, RRF",
+                pg_fts,
+                data,
+                mode="hybrid",
+                depth=depth,
+            )
         )
         if rerank:
             rows.append(
                 evaluate(
-                    f"hybrid in Postgres + cross-encoder (top {rerank_top})",
+                    f"hybrid in Postgres: BM25 + HNSW + cross-encoder (top {rerank_top})",
                     _with_rerank_top(pg, rerank_top),
                     data,
                     mode="hybrid",
                     rerank=True,
                     depth=depth,
-                )  # fmt: skip
+                )
             )
         store.drop()
     return {
