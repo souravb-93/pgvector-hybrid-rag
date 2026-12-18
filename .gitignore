@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+.cache/
+/results.json
+/results.md
+results_local.*
+bench_out.txt
+bench_err.txt
