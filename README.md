@@ -55,18 +55,22 @@ with its indexes). Raw output: the `benchmark-results` artifact of the latest `c
 from hybrid_rag import BM25, ExactVectorIndex, Retriever
 from hybrid_rag.models import FastEmbedder
 
-emb = FastEmbedder()                       # local ONNX model, no API key
-retriever = Retriever(emb, vector=ExactVectorIndex(ids, emb.embed_documents(texts)),
-                      lexical=BM25(ids, texts))
+emb = FastEmbedder()  # local ONNX model, no API key
+retriever = Retriever(
+    emb, vector=ExactVectorIndex(ids, emb.embed_documents(texts)), lexical=BM25(ids, texts)
+)
 retriever.search("does vitamin D reduce fracture risk?", k=10, mode="hybrid").ids
 ```
 In Postgres:
 ```python
 import psycopg
 from hybrid_rag.pg import PgStore
+
 with psycopg.connect(dsn) as conn:
-    store = PgStore(conn, "documents"); store.create(emb.dim)       # HNSW + GIN + BM25 postings
-    store.add(ids, texts, emb.embed_documents(texts)); store.analyze()
+    store = PgStore(conn, "documents")
+    store.create(emb.dim)  # HNSW + GIN + BM25 postings
+    store.add(ids, texts, emb.embed_documents(texts))
+    store.analyze()
     r = Retriever(emb, vector=store.vector_index(ef_search=100), lexical=store.bm25_index())
 ```
 Rerun the benchmark (add `--dsn` for the Postgres rows):
